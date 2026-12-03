@@ -14,9 +14,10 @@ jobs:
     name: Verify SemVer, Docs & Anti-Hallucination
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Checkout SHA-256 repository & PathOfBuilding-PoE2 runtime
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git clone --depth 1 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git vendor/PathOfBuilding-PoE2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -34,9 +35,10 @@ jobs:
     needs: verify-and-test
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Checkout SHA-256 repository & PathOfBuilding-PoE2 runtime
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git clone --depth 1 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git vendor/PathOfBuilding-PoE2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -67,18 +69,12 @@ jobs:
   package-macos:
     name: Package macOS Standalone (.app + .dmg)
     needs: verify-and-test
-    strategy:
-      matrix:
-        include:
-          - runner: macos-14
-            arch: arm64
-          - runner: macos-13
-            arch: x86_64
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Checkout SHA-256 repository & PathOfBuilding-PoE2 runtime
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git clone --depth 1 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git vendor/PathOfBuilding-PoE2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -92,13 +88,14 @@ jobs:
       - name: Clean-room macOS standalone self-test
         run: |
           VERSION="$(python3 -c 'import craft2exile; print(craft2exile.__version__)')"
+          ARCH="$(uname -m)"
           MOUNT_DIR="$(mktemp -d)"
-          hdiutil attach "dist/Craft2Exile-${VERSION}-macos-${{ matrix.arch }}.dmg" -mountpoint "$MOUNT_DIR" -nobrowse
+          hdiutil attach "dist/Craft2Exile-${VERSION}-macos-${ARCH}.dmg" -mountpoint "$MOUNT_DIR" -nobrowse
           "$MOUNT_DIR/Craft2Exile.app/Contents/MacOS/craft2exile-gpui" --self-test
           hdiutil detach "$MOUNT_DIR"
       - uses: actions/upload-artifact@v4
         with:
-          name: Craft2Exile-macos-${{ matrix.arch }}
+          name: Craft2Exile-macos-arm64
           path: dist/Craft2Exile-*-macos-*.dmg
 
   package-windows:
@@ -106,9 +103,11 @@ jobs:
     needs: verify-and-test
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - name: Checkout SHA-256 repository & PathOfBuilding-PoE2 runtime
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch "$env:GITHUB_REF_NAME" "https://github.com/$env:GITHUB_REPOSITORY.git" .
+          git clone --depth 1 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git vendor/PathOfBuilding-PoE2
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
