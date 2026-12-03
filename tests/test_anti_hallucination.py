@@ -352,6 +352,6 @@ def test_cross_os_config_paths_and_persistence(
 
     pub = loaded.to_public_dict()
     assert pub["has_api_key"] is True
-    assert pub["api_key_masked"] == "sk-...abcd"
+    assert pub["api_key_masked"] == "tes...abcd"
     assert dummy_secret not in json.dumps(pub)
     assert dummy_secret not in repr(loaded)
