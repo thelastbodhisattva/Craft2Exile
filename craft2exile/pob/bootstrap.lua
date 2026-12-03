@@ -3,6 +3,7 @@
 -- in memory during loadfile/require without modifying any upstream PoB2 source file.
 
 local orig_loadfile = loadfile
+local orig_dofile = dofile
 
 local function rewrite_continue(src)
   -- Only rewrite files that contain a bare `continue` statement (not `goto continue` or `::continue::`).
@@ -79,6 +80,9 @@ local function rewrite_continue(src)
 end
 
 local function desugar(src)
+  -- Strip optional UTF-8 BOM and SimpleGraphic `#@` / `#!` line-1 header while keeping newline so line numbers match
+  src = src:gsub("^\239\187\191", "")
+  src = src:gsub("^#[^\r\n]*", "")
   -- Pluto arrow lambda: |args| -> expr
   src = src:gsub("|([^|\n]*)|%s*%->%s*([^\n}]+)", "function(%1) return %2 end")
   -- Safe navigation: ident?.[expr] -> (ident and ident[expr])
@@ -112,10 +116,17 @@ function loadfile(path, ...)
   if not f then return fn, err end
   local src = f:read("*a")
   f:close()
-  if src:find("%+=") or src:find("%-=") or src:find("%.%.=") or src:find("%*=") or src:find("/=") or src:find("%?%.") or src:find("continue") or src:find("|[^|\n]*|%s*%->") then
+  if src:match("^\239?\187?\191?#") or src:find("%+=") or src:find("%-=") or src:find("%.%.=") or src:find("%*=") or src:find("/=") or src:find("%?%.") or src:find("continue") or src:find("|[^|\n]*|%s*%->") then
     return loadstring(desugar(src), "@" .. path)
   end
   return fn, err
+end
+
+function dofile(path)
+  if not path then return orig_dofile() end
+  local fn, err = loadfile(path)
+  if not fn then error(err, 2) end
+  return fn()
 end
 
 local orig_loader = package.loaders[2]
