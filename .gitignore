@@ -1,0 +1,31 @@
+# Secrets & environment overrides
+.env
+.env.*
+!.env.example
+
+# Python caches & logs
+.bg-logs/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.log
+
+# Rust & packaging build outputs
+.cargo/
+target/
+build/
+dist/
+bin/
+
+# Upstream vendor checkouts (PathOfBuilding-PoE2, poe2-repoe, dat-schema)
+vendor/
+
+# Local transient exports
+exports/live/
+exports/smoke/
+
+# OS metadata
+.DS_Store
+Thumbs.db

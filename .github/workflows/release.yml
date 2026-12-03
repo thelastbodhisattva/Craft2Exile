@@ -1,0 +1,151 @@
+name: Cross-OS Standalone Release (Windows, Linux, macOS)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-test:
+    name: Verify SemVer, Docs & Anti-Hallucination
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install LuaJIT & Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y luajit libluajit-5.1-dev
+          pip install -e . pytest
+      - name: Run deterministic verification suites
+        run: |
+          pytest tests/test_docs_and_semver.py tests/test_anti_hallucination.py tests/test_crafting_probabilities.py
+
+  package-linux:
+    name: Package Linux Standalone (.bin + .tar.gz)
+    needs: verify-and-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native Linux GPUI + LuaJIT build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
+            libfontconfig1-dev libssl-dev luajit libluajit-5.1-dev clang mold
+          pip install -e . pyinstaller
+      - name: Build Linux standalone artifacts
+        run: bash packaging/build_linux.sh
+      - name: Clean-room standalone binary verification
+        run: |
+          VERSION="$(python3 -c 'import craft2exile; print(craft2exile.__version__)')"
+          ARCH="$(uname -m)"
+          CLEAN="$(mktemp -d)"
+          cp "dist/Craft2Exile-${VERSION}-linux-${ARCH}.bin" "$CLEAN/Craft2Exile.bin"
+          chmod +x "$CLEAN/Craft2Exile.bin"
+          cd "$CLEAN"
+          env -i HOME="$CLEAN/home" PATH="/bin:/usr/bin" "$CLEAN/Craft2Exile.bin" --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Craft2Exile-linux-x86_64
+          path: dist/Craft2Exile-*-linux-*
+
+  package-macos:
+    name: Package macOS Standalone (.app + .dmg)
+    needs: verify-and-test
+    strategy:
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-13
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install LuaJIT & PyInstaller via Homebrew/pip
+        run: |
+          brew install luajit
+          pip install -e . pyinstaller
+      - name: Build macOS Craft2Exile.app & .dmg
+        run: bash packaging/build_macos.sh
+      - name: Clean-room macOS standalone self-test
+        run: |
+          VERSION="$(python3 -c 'import craft2exile; print(craft2exile.__version__)')"
+          MOUNT_DIR="$(mktemp -d)"
+          hdiutil attach "dist/Craft2Exile-${VERSION}-macos-${{ matrix.arch }}.dmg" -mountpoint "$MOUNT_DIR" -nobrowse
+          "$MOUNT_DIR/Craft2Exile.app/Contents/MacOS/craft2exile-gpui" --self-test
+          hdiutil detach "$MOUNT_DIR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Craft2Exile-macos-${{ matrix.arch }}
+          path: dist/Craft2Exile-*-macos-*.dmg
+
+  package-windows:
+    name: Package Windows Standalone (.exe + .zip)
+    needs: verify-and-test
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install LuaJIT & PyInstaller on Windows
+        shell: pwsh
+        run: |
+          choco install luajit -y --no-progress
+          python -m pip install -e . pyinstaller
+      - name: Build Windows Craft2Exile.exe bundle
+        shell: pwsh
+        run: ./packaging/build_windows.ps1
+      - name: Clean-room Windows standalone self-test
+        shell: pwsh
+        run: |
+          $Version = python -c "import craft2exile; print(craft2exile.__version__)"
+          $Clean = Join-Path $env:TEMP "c2e-win-cleanroom"
+          if (Test-Path $Clean) { Remove-Item -Recurse -Force $Clean }
+          Expand-Archive -Path "dist\Craft2Exile-$Version-windows-x86_64.zip" -DestinationPath $Clean
+          $Exe = Get-ChildItem -Path $Clean -Filter "Craft2Exile.exe" -Recurse | Select-Object -First 1
+          & $Exe.FullName --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Craft2Exile-windows-x86_64
+          path: dist/Craft2Exile-*-windows-x86_64.zip
+
+  publish-github-release:
+    name: Publish GitHub Release Assets
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-linux, package-macos, package-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
