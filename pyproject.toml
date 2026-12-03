@@ -16,6 +16,9 @@ dependencies = [
 [project.scripts]
 craft2exile = "craft2exile.planner.cli:main"
 
+[tool.setuptools.packages.find]
+include = ["craft2exile*"]
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
