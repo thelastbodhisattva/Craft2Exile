@@ -92,7 +92,7 @@ jobs:
           MOUNT_DIR="$(mktemp -d)"
           hdiutil attach "dist/Craft2Exile-${VERSION}-macos-${ARCH}.dmg" -mountpoint "$MOUNT_DIR" -nobrowse
           "$MOUNT_DIR/Craft2Exile.app/Contents/MacOS/craft2exile-gpui" --self-test
-          hdiutil detach "$MOUNT_DIR"
+          hdiutil detach "$MOUNT_DIR" -force || true
       - uses: actions/upload-artifact@v4
         with:
           name: Craft2Exile-macos-arm64
