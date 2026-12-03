@@ -12,7 +12,8 @@ BUILD_TMP="$(mktemp -d /tmp/c2e-macos.XXXXXX)"
 trap 'rm -rf "$BUILD_TMP"' EXIT
 
 echo "[1/4] Compiling native Metal Zed GPUI release binary (v${VERSION}, ${ARCH})..."
-cargo build --release --manifest-path crates/craft2exile-gpui/Cargo.toml
+CARGO_OUT="$BUILD_TMP/cargo-target"
+CARGO_TARGET_DIR="$CARGO_OUT" cargo build --release --manifest-path crates/craft2exile-gpui/Cargo.toml
 
 echo "[2/4] Freezing Python + SQLite + LuaJIT + PathOfBuilding-PoE2 sidecar via PyInstaller..."
 pyinstaller --noconfirm --clean \
@@ -24,7 +25,7 @@ echo "[3/4] Assembling Craft2Exile.app bundle..."
 APP_BUNDLE="$BUILD_TMP/Craft2Exile.app"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
-cp target/release/craft2exile-gpui "$APP_BUNDLE/Contents/MacOS/craft2exile-gpui"
+cp "$CARGO_OUT/release/craft2exile-gpui" "$APP_BUNDLE/Contents/MacOS/craft2exile-gpui"
 chmod +x "$APP_BUNDLE/Contents/MacOS/craft2exile-gpui"
 cp -R "$BUILD_TMP/pyi-dist/craft2exile-server" "$APP_BUNDLE/Contents/Resources/craft2exile-server"
 chmod +x "$APP_BUNDLE/Contents/Resources/craft2exile-server/craft2exile-server"

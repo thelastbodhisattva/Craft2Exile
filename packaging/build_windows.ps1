@@ -14,21 +14,23 @@ if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
 if (Test-Path $PyiWork)  { Remove-Item -Recurse -Force $PyiWork }
 if (Test-Path $PyiDist)  { Remove-Item -Recurse -Force $PyiDist }
 
+$CargoOut = Join-Path $env:TEMP "c2e-cargo-target"
+$env:CARGO_TARGET_DIR = $CargoOut
+
 Write-Host "[1/4] Compiling native DirectX12 Zed GPUI release binary (v$Version)..."
 cargo build --release --manifest-path crates/craft2exile-gpui/Cargo.toml
+if ($LASTEXITCODE -ne 0) { throw "cargo build failed with exit code $LASTEXITCODE" }
 
 Write-Host "[2/4] Freezing Python + SQLite + LuaJIT + PathOfBuilding-PoE2 sidecar via PyInstaller..."
 pyinstaller --noconfirm --clean `
   --workpath $PyiWork `
   --distpath $PyiDist `
   packaging/pyinstaller_server.spec
+if ($LASTEXITCODE -ne 0) { throw "pyinstaller failed with exit code $LASTEXITCODE" }
 
 Write-Host "[3/4] Assembling standalone Windows bundle directory..."
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
-Copy-Item "crates\craft2exile-gpui\target\release\craft2exile-gpui.exe" -Destination (Join-Path $StageDir "Craft2Exile.exe") -ErrorAction SilentlyContinue
-if (-not (Test-Path (Join-Path $StageDir "Craft2Exile.exe"))) {
-    Copy-Item "target\release\craft2exile-gpui.exe" -Destination (Join-Path $StageDir "Craft2Exile.exe")
-}
+Copy-Item (Join-Path $CargoOut "release\craft2exile-gpui.exe") -Destination (Join-Path $StageDir "Craft2Exile.exe")
 Copy-Item -Recurse (Join-Path $PyiDist "craft2exile-server") -Destination (Join-Path $StageDir "craft2exile-server")
 
 Write-Host "[4/4] Packaging dist\Craft2Exile-$Version-windows-x86_64.zip..."

@@ -20,7 +20,7 @@ dist/
 bin/
 
 # Upstream vendor checkouts (PathOfBuilding-PoE2, poe2-repoe, dat-schema)
-vendor/
+/vendor/
 
 # Local transient exports
 exports/live/

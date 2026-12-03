@@ -69,7 +69,7 @@ jobs:
   package-macos:
     name: Package macOS Standalone (.app + .dmg)
     needs: verify-and-test
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout SHA-256 repository & PathOfBuilding-PoE2 runtime
         run: |
